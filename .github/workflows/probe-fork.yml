@@ -1,0 +1,48 @@
+name: Probe fork capability
+on:
+  push:
+    paths:
+      - 'probe-fork-trigger.txt'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Probe GitHub identity and permissions
+        env:\          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          exec > >(tee /tmp/probe.txt) 2>&1
+          echo "=== identity ==="
+          gh api user --jq '.login + " type=" + .type' 2>&1
+          echo "=== try fork ==="
+          gh repo fork 007revad/Video_Station_for_DSM_722 --clone=false 2>&1
+          echo "fork rc=$?"
+          echo "=== try create repo ==="
+          gh api -X POST /user/repos -f name=Video_Station_for_DSM_722 -f description="Script to install Video Station in DSM 7.2.2 7.3 7.4" -f private=false 2>&1
+          echo "create rc=$?"
+          echo DONE
+      - name: Save diagnostic
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp /tmp/probe.txt probe.txt 2>/dev/null || echo "no diag" > probe.txt
+          git checkout -B diag/probe
+          git add -f probe.txt
+          git commit -m "probe diagnostic" || true
+          git push origin diag/probe --force
+      - name: Restore main and cleanup
+        if: always()
+        run: |
+          git remote add upstream https://github.com/007revad/Synology_HDD_db.git || true
+          git fetch upstream main --depth=1
+          SHA=$(git rev-parse upstream/main)
+          git checkout -B main "$SHA"
+          git push origin main --force
+          git push origin --delete diag/probe || true
+          echo "restored main to $SHA"

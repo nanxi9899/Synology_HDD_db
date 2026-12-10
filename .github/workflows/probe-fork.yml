@@ -13,8 +13,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Probe GitHub identity and permissions
-        env:\          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Probe fork and create permissions
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           exec > >(tee /tmp/probe.txt) 2>&1
           echo "=== identity ==="
@@ -23,7 +24,7 @@ jobs:
           gh repo fork 007revad/Video_Station_for_DSM_722 --clone=false 2>&1
           echo "fork rc=$?"
           echo "=== try create repo ==="
-          gh api -X POST /user/repos -f name=Video_Station_for_DSM_722 -f description="Script to install Video Station in DSM 7.2.2 7.3 7.4" -f private=false 2>&1
+          gh api -X POST /user/repos -f name=Video_Station_for_DSM_722 -f description="Video Station installer for DSM" -f private=false 2>&1
           echo "create rc=$?"
           echo DONE
       - name: Save diagnostic
@@ -36,7 +37,7 @@ jobs:
           git add -f probe.txt
           git commit -m "probe diagnostic" || true
           git push origin diag/probe --force
-      - name: Restore main and cleanup
+      - name: Restore main to upstream and cleanup
         if: always()
         run: |
           git remote add upstream https://github.com/007revad/Synology_HDD_db.git || true
@@ -44,5 +45,4 @@ jobs:
           SHA=$(git rev-parse upstream/main)
           git checkout -B main "$SHA"
           git push origin main --force
-          git push origin --delete diag/probe || true
           echo "restored main to $SHA"
